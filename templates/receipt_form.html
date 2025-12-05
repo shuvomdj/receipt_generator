@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sara Origin - Receipt Generator</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #f0f2f5; padding: 20px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .header { background: white; padding: 25px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 30px; }
+        .card { box-shadow: 0 2px 8px rgba(0,0,0,0.1); border: none; border-radius: 10px; }
+        .product-row { margin-bottom: 12px; padding: 10px; background: #f9f9f9; border-radius: 5px; }
+        .form-control { border-radius: 5px; }
+        .btn-remove { width: 100%; font-size: 12px; }
+        .summary-row { background: #e3f2fd; padding: 15px; border-radius: 5px; font-weight: bold; }
+        .product-header { background: #343a40; color: white; padding: 10px; border-radius: 5px; margin-bottom: 10px; }
+        .alert { margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <div class="header text-center">
+            <h1 class="text-primary mb-1">🏢 {{ COMPANY.name }}</h1>
+            <p class="text-muted mb-1">{{ COMPANY.address }}</p>
+            <p class="text-muted small">📞 {{ COMPANY.phone }} | 📧 {{ COMPANY.email }}</p>
+        </div>
+
+        <form method="POST" class="needs-validation" novalidate>
+            {{ form.hidden_tag() }}
+            
+            <div class="card mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">👤 Customer Information</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            {{ form.customer_name.label(class="form-label") }}
+                            {{ form.customer_name(class="form-control", placeholder="Full Name") }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            {{ form.customer_contact.label(class="form-label") }}
+                            {{ form.customer_contact(class="form-control", placeholder="01XXXXXXXXX") }}
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-9 mb-3">
+                            {{ form.customer_address.label(class="form-label") }}
+                            {{ form.customer_address(class="form-control", placeholder="Full Address") }}
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            {{ form.customer_postal_code.label(class="form-label") }}
+                            {{ form.customer_postal_code(class="form-control", placeholder="Postal Code") }}
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">City (District)</label>
+                            <select class="form-select" name="customer_city" id="customer_city" required>
+                                <option value="">Select City/District</option>
+                                {% for district in districts.keys() %}
+                                <option value="{{ district }}">{{ district }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Area</label>
+                            <select class="form-select" name="customer_area" id="customer_area" required>
+                                <option value="">Select Area</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="row product-header">
+                        <div class="col-md-3">Product Name</div>
+                        <div class="col-md-1">Color</div>
+                        <div class="col-md-1">Size</div>
+                        <div class="col-md-1">Qty</div>
+                        <div class="col-md-2">Price</div>
+                        <div class="col-md-1">Disc (%)</div>
+                        <div class="col-md-2">Final Price</div>
+                        <div class="col-md-1">Action</div>
+                    </div>
+                    
+                    <div id="products-container">
+                        {% for product in form.products %}
+                        <div class="product-row row">
+                            <div class="col-md-3 mb-2">{{ product.product_name(class="form-control", placeholder="Product Name") }}</div>
+                            <div class="col-md-1 mb-2">{{ product.color(class="form-control", placeholder="Color") }}</div>
+                            <div class="col-md-1 mb-2">{{ product.size(class="form-control", placeholder="Size") }}</div>
+                            <div class="col-md-1 mb-2">{{ product.quantity(class="form-control", placeholder="Qty", type="number", min="1") }}</div>
+                            <div class="col-md-2 mb-2">{{ product.unit_price(class="form-control", placeholder="Price", type="number", min="0") }}</div>
+                            <div class="col-md-1 mb-2">{{ product.discount_percentage(class="form-control", placeholder="Disc (%)", type="number", min="0", max="100") }}</div>
+                            <div class="col-md-2 mb-2"><input type="text" class="form-control final-price" placeholder="Final" readonly></div>
+                            <div class="col-md-1 mb-2"><button type="button" class="btn btn-danger btn-sm btn-remove" onclick="this.closest('.product-row').remove(); updateSummary()">Remove</button></div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <button type="button" class="btn btn-info" onclick="addProduct()">+ Add Product</button>
+                </div>
+            </div>
+
+            <div class="summary-row row mb-4">
+                <div class="col-md-2">
+                    <span id="item-count">Item Purchased: 0</span>
+                </div>
+                <div class="col-md-2">
+                    <span id="total-qty">Total Quantity: 0</span>
+                </div>
+                <div class="col-md-2">
+                    <span id="subtotal">Subtotal: ৳0</span>
+                </div>
+                <div class="col-md-3">
+                    <span id="total-discount">Total Disc: ৳0</span>
+                </div>
+                <div class="col-md-3 text-end">
+                    <strong><span id="grand-total">Final: ৳0</span></strong>
+                </div>
+            </div>
+
+            <div class="text-center">
+                {{ form.submit(class="btn btn-success btn-lg px-5") }}
+            </div>
+        </form>
+    </div>
+
+    <script>
+        document.getElementById('customer_city').addEventListener('change', function() {
+            const district = this.value;
+            const areaSelect = document.getElementById('customer_area');
+            areaSelect.innerHTML = '<option value="">Select Area</option>';
+            
+            if (district) {
+                fetch(`/get_areas/${district}`)
+                    .then(response => response.json())
+                    .then(areas => {
+                        areas.forEach(area => {
+                            const option = document.createElement('option');
+                            option.value = area;
+                            option.textContent = area;
+                            areaSelect.appendChild(option);
+                        });
+                    });
+            }
+        });
+
+        let index = {{ form.products|length }};
+        
+        function addProduct() {
+            const container = document.getElementById('products-container');
+            const row = document.createElement('div');
+            row.className = 'product-row row';
+            row.innerHTML = `
+                <div class="col-md-3 mb-2"><input class="form-control" name="products-${index}-product_name" placeholder="Product Name" required></div>
+                <div class="col-md-1 mb-2"><input class="form-control" name="products-${index}-color" placeholder="Color"></div>
+                <div class="col-md-1 mb-2"><input class="form-control" name="products-${index}-size" placeholder="Size"></div>
+                <div class="col-md-1 mb-2"><input class="form-control" name="products-${index}-quantity" type="number" placeholder="Qty" min="1" required></div>
+                <div class="col-md-2 mb-2"><input class="form-control" name="products-${index}-unit_price" type="number" placeholder="Price" min="0" required></div>
+                <div class="col-md-1 mb-2"><input class="form-control" name="products-${index}-discount_percentage" type="number" placeholder="Disc (%)" min="0" max="100"></div>
+                <div class="col-md-2 mb-2"><input type="text" class="form-control final-price" placeholder="Final" readonly></div>
+                <div class="col-md-1 mb-2"><button type="button" class="btn btn-danger btn-sm btn-remove" onclick="this.closest('.product-row').remove(); updateSummary()">Remove</button></div>
+            `;
+            container.appendChild(row);
+            index++;
+            attachRowEventListeners(row);
+        }
+
+        function attachRowEventListeners(row) {
+            const inputs = row.querySelectorAll('input');
+            inputs.forEach(input => {
+                input.addEventListener('input', calculateRow);
+                input.addEventListener('input', updateSummary);
+            });
+        }
+
+        function calculateRow(event) {
+            const row = event.target.closest('.product-row');
+            const qty = parseFloat(row.querySelector('input[name$="-quantity"]').value) || 0;
+            const price = parseFloat(row.querySelector('input[name$="-unit_price"]').value) || 0;
+            const discount = parseFloat(row.querySelector('input[name$="-discount_percentage"]').value) || 0;
+            
+            const total = qty * price;
+            const finalPrice = total * (1 - discount / 100);
+            
+            row.querySelector('.final-price').value = `৳${finalPrice.toFixed(0)}`;
+        }
+
+        function updateSummary() {
+            const rows = document.querySelectorAll('.product-row');
+            let itemCount = rows.length;
+            let totalQuantity = 0;
+            let subtotal = 0;
+            let totalDiscount = 0;
+            let grandTotal = 0;
+
+            rows.forEach(row => {
+                const qty = parseFloat(row.querySelector('input[name$="-quantity"]').value) || 0;
+                const price = parseFloat(row.querySelector('input[name$="-unit_price"]').value) || 0;
+                const discount = parseFloat(row.querySelector('input[name$="-discount_percentage"]').value) || 0;
+                
+                const rowTotal = qty * price;
+                const rowDiscount = rowTotal * discount / 100;
+                const rowFinal = rowTotal - rowDiscount;
+                
+                totalQuantity += qty;
+                subtotal += rowTotal;
+                totalDiscount += rowDiscount;
+                grandTotal += rowFinal;
+            });
+
+            document.getElementById('item-count').textContent = `Item Purchased: ${itemCount}`;
+            document.getElementById('total-qty').textContent = `Total Quantity: ${totalQuantity}`;
+            document.getElementById('subtotal').textContent = `Subtotal: ৳${subtotal.toFixed(0)}`;
+            document.getElementById('total-discount').textContent = `Total Disc: ৳${totalDiscount.toFixed(0)}`;
+            document.getElementById('grand-total').textContent = `Final: ৳${grandTotal.toFixed(0)}`;
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            document.querySelectorAll('.product-row').forEach(row => {
+                attachRowEventListeners(row);
+            });
+            updateSummary();
+        });
+    </script>
+</body>
+</html>
